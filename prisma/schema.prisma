@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ALUMNI
+  OFFICER
+}
+
+enum MentorshipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum HiringStatus {
+  INVITED
+  INTERVIEWING
+  HIRED
+  REJECTED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+
+  student Student?
+  alumni  Alumni?
+}
+
+model Student {
+  id             String  @id @default(uuid())
+  userId         String  @unique
+  department     String
+  year           Int
+  cgpa           Float?
+  resumeUrl      String?
+  readinessScore Int?    @default(0)
+
+  user               User                @relation(fields: [userId], references: [id])
+  skills             StudentSkill[]
+  matchScores        MatchScore[]
+  mentorshipRequests MentorshipRequest[]
+}
+
+model Alumni {
+  id         String  @id @default(uuid())
+  userId     String  @unique
+  company    String
+  jobRole    String
+  experience Int
+  isMentor   Boolean @default(false)
+
+  user      User               @relation(fields: [userId], references: [id])
+  skills    AlumniSkill[]
+  electives AlumniElective[]
+  mentees   MentorshipRequest[]
+}
+
+model MentorshipRequest {
+  id        String           @id @default(uuid())
+  studentId String
+  alumniId  String
+  status    MentorshipStatus @default(PENDING)
+  message   String?
+  createdAt DateTime         @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+  alumni  Alumni  @relation(fields: [alumniId], references: [id])
+}
+
+model Skill {
+  id   String @id @default(uuid())
+  name String @unique
+
+  students StudentSkill[]
+  alumni   AlumniSkill[]
+  jobs     JobSkill[]
+}
+
+model StudentSkill {
+  studentId String
+  skillId   String
+
+  student Student @relation(fields: [studentId], references: [id])
+  skill   Skill   @relation(fields: [skillId], references: [id])
+
+  @@id([studentId, skillId])
+}
+
+model AlumniSkill {
+  alumniId String
+  skillId  String
+
+  alumni Alumni @relation(fields: [alumniId], references: [id])
+  skill  Skill  @relation(fields: [skillId], references: [id])
+
+  @@id([alumniId, skillId])
+}
+
+model Elective {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  description String?
+
+  alumni AlumniElective[]
+}
+
+model AlumniElective {
+  alumniId   String
+  electiveId String
+
+  alumni   Alumni   @relation(fields: [alumniId], references: [id])
+  elective Elective @relation(fields: [electiveId], references: [id])
+
+  @@id([alumniId, electiveId])
+}
+
+model Company {
+  id            String       @id @default(uuid())
+  name          String       @unique
+  hiringStatus  HiringStatus @default(INVITED)
+  contactEmail  String?
+  createdAt     DateTime     @default(now())
+
+  jobs JobPosting[]
+}
+
+model JobPosting {
+  id          String   @id @default(uuid())
+  company     String
+  role        String
+  description String
+  companyId   String?
+  createdAt   DateTime @default(now())
+
+  companyRef  Company?     @relation(fields: [companyId], references: [id])
+  skills      JobSkill[]
+  matchScores MatchScore[]
+}
+
+model JobSkill {
+  jobId   String
+  skillId String
+
+  job   JobPosting @relation(fields: [jobId], references: [id])
+  skill Skill      @relation(fields: [skillId], references: [id])
+
+  @@id([jobId, skillId])
+}
+
+model MatchScore {
+  id        String   @id @default(uuid())
+  score     Float
+  studentId String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  student Student    @relation(fields: [studentId], references: [id])
+  job     JobPosting @relation(fields: [jobId], references: [id])
+}
